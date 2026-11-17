@@ -36,7 +36,7 @@
 
 
 void SetFileFormat(DWORD format, WORD reinterp) {
-	HCURSOR hcur;
+	HCURSOR hcur = NULL;
 	HMENU hMenu = GetSubMenu(GetSubMenu(GetMenu(hwnd), 0), MPOS_FILE_FORMAT);
 	MENUITEMINFO mio;
 	TCHAR mbuf[64], mbuf2[128];
@@ -45,7 +45,9 @@ void SetFileFormat(DWORD format, WORD reinterp) {
 	DWORD len, lines, nCR, nLF, nStrays, nSub;
 	BOOL bufDirty = FALSE, fileDirty = bDirtyFile, b;
 
-	if (!hMenu || !format) return;
+	/* The menu bar can be hidden (dark-mode workaround); still set nFormat
+	   and refresh the status bar in that case. */
+	if (!format) return;
 	if (format != -1) {
 		if (format < 0xffff && format >= FC_LFMT_BASE && format < FC_LFMT_END) format <<= 16;
 		if (!(format & 0x8000ffff)) format |= nFormat & 0x8000ffff;
@@ -112,22 +114,24 @@ void SetFileFormat(DWORD format, WORD reinterp) {
 	} else {
 		nenc = enc; nlfmt = lfmt; ncp = cp;
 	}
-	DeleteMenu(hMenu, ID_ENC_CODEPAGE, MF_BYCOMMAND);
-	if (nenc == FC_ENC_CODEPAGE){
-		PrintCPName(ncp, mbuf, GetString(ID_ENC_CODEPAGE));
-		mio.cbSize = sizeof(MENUITEMINFO);
-		mio.fMask = MIIM_TYPE | MIIM_ID;
-		mio.fType = MFT_STRING;
-		mio.dwTypeData = mbuf;
-		mio.wID = nenc = ID_ENC_CODEPAGE;
-		InsertMenuItem(hMenu, GetMenuItemCount(hMenu), TRUE, &mio);
+	if (hMenu) {
+		DeleteMenu(hMenu, ID_ENC_CODEPAGE, MF_BYCOMMAND);
+		if (nenc == FC_ENC_CODEPAGE){
+			PrintCPName(ncp, mbuf, GetString(ID_ENC_CODEPAGE));
+			mio.cbSize = sizeof(MENUITEMINFO);
+			mio.fMask = MIIM_TYPE | MIIM_ID;
+			mio.fType = MFT_STRING;
+			mio.dwTypeData = mbuf;
+			mio.wID = nenc = ID_ENC_CODEPAGE;
+			InsertMenuItem(hMenu, GetMenuItemCount(hMenu), TRUE, &mio);
+		}
+		CheckMenuRadioItem(hMenu, ID_ENC_BASE, ID_ENC_END, nenc % 1000 + ID_MENUCMD_BASE, MF_BYCOMMAND);
+		CheckMenuRadioItem(hMenu, ID_LFMT_BASE, ID_LFMT_END, nlfmt % 1000 + ID_MENUCMD_BASE, MF_BYCOMMAND);
 	}
-	CheckMenuRadioItem(hMenu, ID_ENC_BASE, ID_ENC_END, nenc % 1000 + ID_MENUCMD_BASE, MF_BYCOMMAND);
-	CheckMenuRadioItem(hMenu, ID_LFMT_BASE, ID_LFMT_END, nlfmt % 1000 + ID_MENUCMD_BASE, MF_BYCOMMAND);
 	if (format == -1) return;
 	bDirtyShadow = bDirtyStatus = TRUE;
 	QueueUpdateStatus();
-	SetCursor(hcur);
+	if (hcur) SetCursor(hcur);
 }
 
 void MakeNewFile(void) {
