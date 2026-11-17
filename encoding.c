@@ -69,15 +69,14 @@ static unsigned short encLut[] = {
 
 
 void ExpandDifMap(LPVOID map, WORD width, DWORD len){
-	switch(width){
-		case 1:
-			while(--len)
-				*(++(BYTE*)map) = *((BYTE*)map)+((BYTE*)map)[-1]+1;
-			break;
-		case 2:
-			while(--len)
-				*(++(WORD*)map) = *((WORD*)map)+((WORD*)map)[-1]+1;
-			break;
+	/* same semantics, but written with typed locals: incrementing a cast
+	   result is an MSVC extension GCC does not allow */
+	if (width == 1) {
+		BYTE* p = (BYTE*)map;
+		while(--len) { p++; *p = *p + p[-1] + 1; }
+	} else if (width == 2) {
+		WORD* p = (WORD*)map;
+		while(--len) { p++; *p = *p + p[-1] + 1; }
 	}
 }
 
