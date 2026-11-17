@@ -959,6 +959,30 @@ static void DrawWhitespaceMarks(HWND hwndEdit, HDC hdcPaint)
 	if (bRelease) ReleaseDC(hwndEdit, dc);
 }
 
+/* Rich Edit only exposes left/right via EM_SETMARGINS; EM_SETRECT gives us
+   top and bottom padding too.  Reapplied on every resize from EditProc. */
+static void ApplyClientPadding(HWND hwndEdit)
+{
+	RECT rc, fmt;
+	HDC dc;
+	int pad;
+
+	if (!hwndEdit) return;
+	GetClientRect(hwndEdit, &rc);
+	dc = GetDC(hwndEdit);
+	pad = MulDiv(4, GetDeviceCaps(dc, LOGPIXELSX), 96);
+	ReleaseDC(hwndEdit, dc);
+	if (pad < 1) pad = 1;
+	fmt.left = rc.left + pad;
+	fmt.top = rc.top + pad;
+	fmt.right = rc.right - pad;
+	fmt.bottom = rc.bottom - pad;
+	if (fmt.right <= fmt.left || fmt.bottom <= fmt.top) return;
+	SendMessage(hwndEdit, EM_SETRECT, 0, (LPARAM)&fmt);
+	/* EM_SETRECT clears the selection margin, so restore it here */
+	SendMessage(hwndEdit, EM_SETMARGINS, (WPARAM)EC_LEFTMARGIN, MAKELPARAM(options.nSelectionMarginWidth, 0));
+}
+
 LRESULT APIENTRY EditProc(HWND hwndEdit, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	CHARRANGE cr, cr2;
 	LRESULT lRes;
@@ -966,6 +990,11 @@ LRESULT APIENTRY EditProc(HWND hwndEdit, UINT uMsg, WPARAM wParam, LPARAM lParam
 
 	//printf("\n%X %X %X  ", uMsg, wParam, lParam);
 	switch (uMsg) {
+	case WM_SIZE: {
+		LRESULT lRes = CallWindowProc(wpOrigEditProc, hwndEdit, uMsg, wParam, lParam);
+		ApplyClientPadding(hwndEdit);
+		return lRes;
+	}
 #ifdef USE_RICH_EDIT
 	case WM_VSCROLL:
 	case WM_HSCROLL:
