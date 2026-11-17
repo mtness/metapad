@@ -32,6 +32,7 @@
 
 SLWA SetLWA;
 SWT SetWindowTheme;
+WNDPROC wpOrigStatusProc;
 HANDLE globalHeap;
 HINSTANCE hinstThis;
 HWND hwnd;

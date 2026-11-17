@@ -73,6 +73,7 @@
 
 
 SLWA SetLWA = NULL;
+LRESULT APIENTRY StatusProc(HWND hwndStatus, UINT uMsg, WPARAM wParam, LPARAM lParam);
 HANDLE globalHeap = NULL;
 HINSTANCE hinstThis = NULL;
 UINT_PTR tmrUpdate = 0;
@@ -231,13 +232,30 @@ void CreateStatusbar(void)
 		NULL);
 
 	SendMessage(status, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), 0);
+
+	/* v6 themes the status bar light whatever SB_SETBKCOLOR says, so the
+	   background is painted by hand: subclass and fill before the control
+	   draws the owner-drawn panes */
+	wpOrigStatusProc = (WNDPROC)SetWindowLongPtr(status, GWLP_WNDPROC, (LONG_PTR)StatusProc);
+
 	SendMessage(status, SB_SETBKCOLOR, 0, (LPARAM)RGB(8, 8, 8));
 	GetWindowRect(status, &rect);
 	nStatusHeight = rect.bottom - rect.top - 5;
 	SendMessage(status, SB_SETPARTS, NUMSTATPANES, (DWORD_PTR)(LPINT)nPaneSizes);
+}
 
-	if (SetWindowTheme)
-		SetWindowTheme(status, L"DarkMode_Explorer", NULL);
+LRESULT APIENTRY StatusProc(HWND hwndStatus, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+	if (uMsg == WM_ERASEBKGND) {
+		RECT rc;
+		HBRUSH bg;
+		GetClientRect(hwndStatus, &rc);
+		bg = CreateSolidBrush(RGB(8, 8, 8));
+		FillRect((HDC)wParam, &rc, bg);
+		DeleteObject(bg);
+		return 1;
+	}
+	return CallWindowProc(wpOrigStatusProc, hwndStatus, uMsg, wParam, lParam);
 }
 
 void CreateClient(HWND hParent, LPCTSTR szText, BOOL bWrap)
