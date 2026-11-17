@@ -46,6 +46,7 @@
 #include <commctrl.h>
 #include <winuser.h>
 #include <tchar.h>
+#include <stdio.h>
 
 #ifndef TBSTYLE_FLAT
 #define TBSTYLE_FLAT 0x0800
