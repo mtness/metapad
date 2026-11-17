@@ -76,8 +76,21 @@ DWORD LoadFileIntoBuffer(HANDLE hFile, LPBYTE* ppBuffer, DWORD* format) {
 		if (enc == FC_ENC_UNKNOWN && buflen > 2 && (IsTextUnicode(*ppBuffer, buflen, lpiResult) || 
 			(!(*lpiResult & IS_TEXT_UNICODE_NOT_UNICODE_MASK) && (*lpiResult & IS_TEXT_UNICODE_NOT_ASCII_MASK))))
 			enc = ((*lpiResult & IS_TEXT_UNICODE_REVERSE_MASK) ? FC_ENC_UTF16BE : FC_ENC_UTF16);
-		if (enc == FC_ENC_UNKNOWN)
-			enc = FC_ENC_ANSI;
+		if (enc == FC_ENC_UNKNOWN) {
+			/* IsTextUTF8() only reports TRUE once it sees a multi-byte
+			   sequence, so pure ASCII (valid UTF-8) would otherwise fall
+			   through to ANSI.  Use the configured default for ASCII-only
+			   files; genuinely invalid UTF-8 stays ANSI. */
+			WORD defEnc = (WORD)(options.nFormat & 0xffff);
+			if (defEnc == FC_ENC_UTF8) {
+				DWORD k;
+				BOOL bPureAscii = TRUE;
+				for (k = 0; k < buflen && bPureAscii; k++)
+					if ((*ppBuffer)[k] & 0x80) bPureAscii = FALSE;
+				enc = bPureAscii ? FC_ENC_UTF8 : FC_ENC_ANSI;
+			} else
+				enc = defEnc ? defEnc : FC_ENC_ANSI;
+		}
 	}
 	if (enc != FC_ENC_UNKNOWN) {
 		*format &= 0xfff0000;

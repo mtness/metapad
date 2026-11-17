@@ -112,12 +112,14 @@ void LoadOptions(void) {
 	options.bNoWarningPrompt = FALSE;
 	options.bUnFlatToolbar = TRUE;
 	options.bDigitGrp = TRUE;
+	options.bSwapFindFontKeys = FALSE;
+	options.bShowWhitespace = FALSE;
 	options.bStickyWindow = FALSE;
 	options.bReadOnlyMenu = FALSE;
 	//options.nStatusFontWidth = 16;
 	options.nSelectionMarginWidth = 10;
 	options.nMaxMRU = 8;
-	options.nFormat = FC_ENC_ANSI | (FC_LFMT_DOS << 16);
+	options.nFormat = FC_ENC_UTF8 | (FC_LFMT_DOS << 16);
 	options.nTransparentPct = 25;
 	options.BackColour = RGB(8, 8, 8);
 	options.FontColour = RGB(0, 204, 0);
@@ -157,6 +159,8 @@ void LoadOptions(void) {
 	LoadOptionNumeric(key, GetString(IDSS_NOWARNINGPROMPT), (LPBYTE)&options.bNoWarningPrompt, dwBufferSize);
 	LoadOptionNumeric(key, GetString(IDSS_UNFLATTOOLBAR), (LPBYTE)&options.bUnFlatToolbar, dwBufferSize);
 	LoadOptionNumeric(key, GetString(IDSS_DIGITGRP), (LPBYTE)&options.bDigitGrp, dwBufferSize);
+	LoadOptionNumeric(key, _T("SwapFindFontKeys"), (LPBYTE)&options.bSwapFindFontKeys, dwBufferSize);
+	LoadOptionNumeric(key, _T("ShowWhitespace"), (LPBYTE)&options.bShowWhitespace, dwBufferSize);
 	LoadOptionNumeric(key, GetString(IDSS_STICKYWINDOW), (LPBYTE)&options.bStickyWindow, dwBufferSize);
 	LoadOptionNumeric(key, GetString(IDSS_READONLYMENU), (LPBYTE)&options.bReadOnlyMenu, dwBufferSize);
 	LoadOptionNumeric(key, GetString(IDSS_SELECTIONMARGINWIDTH), (LPBYTE)&options.nSelectionMarginWidth, dwBufferSize);
@@ -231,7 +235,7 @@ void LoadOptions(void) {
 	}
 #endif
 	if (options.nFormat < (1<<16))
-		options.nFormat = FC_ENC_ANSI | (FC_LFMT_DOS << 16);
+		options.nFormat = FC_ENC_UTF8 | (FC_LFMT_DOS << 16);
 }
 
 /**

@@ -96,7 +96,8 @@ BOOL SaveFile(LPCTSTR szFilename, BOOL bMRU) {
 			bLoading = FALSE;
 			return FALSE;
 		}
-		nChars = GetBOM(&bom, enc);
+		/* UTF-8 is written without a BOM (Notepad-compatible no-BOM default) */
+		nChars = (enc == FC_ENC_UTF8) ? 0 : GetBOM(&bom, enc);
 		if (nChars) {
 			WriteFile(hFile, bom, nChars, &written, NULL);
 			if (written != nChars)

@@ -437,7 +437,8 @@ DWORD CalcTextSize(LPCTSTR* szText, CHARRANGE* range, DWORD estBytes, DWORD form
 		mul = bom = 2;
 	} else if (enc == FC_ENC_UTF8 || enc == FC_ENC_CODEPAGE) {
 		if (enc == FC_ENC_UTF8) {
-			bom = 3;
+			/* UTF-8 is saved without a BOM; don't count one in the footer */
+			bom = 0;
 			cp = CP_UTF8;
 		}
 #ifdef UNICODE

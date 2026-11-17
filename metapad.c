@@ -74,6 +74,7 @@
 
 SLWA SetLWA = NULL;
 LRESULT APIENTRY StatusProc(HWND hwndStatus, UINT uMsg, WPARAM wParam, LPARAM lParam);
+static void UpdateShortcutMenuText(HMENU hmenu);
 HANDLE globalHeap = NULL;
 HINSTANCE hinstThis = NULL;
 UINT_PTR tmrUpdate = 0;
@@ -391,21 +392,69 @@ void QueueUpdateStatus(){
 	else if (updateThrottle - GetTickCount() < THROTTLEMAX)
 		updateThrottle += MIN(updateTime/2, 96);
 }
+
+/* mtpad-style byte label: 1234 B, 12.3 KB, 1.2 MB */
+static void FormatByteCount(DWORD bytes, LPTSTR buf, DWORD cch)
+{
+	DWORD whole, tenths, div;
+
+	if (bytes < 1024) {
+		_sntprintf(buf, cch, _T("%lu B"), bytes);
+		buf[cch-1] = _T('\0');
+		return;
+	}
+	div = (bytes < 1024UL*1024UL) ? 1024 : 1024UL*1024UL;
+	whole = bytes / div;
+	tenths = ((bytes % div) * 10 + div/2) / div;
+	if (tenths >= 10) { whole++; tenths = 0; }
+	_sntprintf(buf, cch, _T("%lu.%lu %s"), whole, tenths, div == 1024 ? _T("KB") : _T("MB"));
+	buf[cch-1] = _T('\0');
+}
+
+static void GetFormatLabels(DWORD format, LPTSTR enc, DWORD cchEnc, LPTSTR eol, DWORD cchEol)
+{
+	WORD encid = (WORD)format;
+	WORD lfmt = (WORD)((format >> 16) & 0xfff);
+
+	if (format >> 31)
+		_sntprintf(enc, cchEnc, _T("CP%u"), encid);
+	else switch (encid) {
+		case FC_ENC_UTF8:   lstrcpyn(enc, _T("UTF8"), cchEnc); break;
+		case FC_ENC_UTF16:  lstrcpyn(enc, _T("UTF16 LE"), cchEnc); break;
+		case FC_ENC_UTF16BE:lstrcpyn(enc, _T("UTF16 BE"), cchEnc); break;
+		case FC_ENC_ANSI:   lstrcpyn(enc, _T("Windows1252"), cchEnc); break;
+		case FC_ENC_BIN:    lstrcpyn(enc, _T("BIN"), cchEnc); break;
+		default:            lstrcpyn(enc, _T("?"), cchEnc); break;
+	}
+	enc[cchEnc-1] = _T('\0');
+
+	switch (lfmt) {
+		case FC_LFMT_DOS:   lstrcpyn(eol, _T("CRLF"), cchEol); break;
+		case FC_LFMT_UNIX:  lstrcpyn(eol, _T("LF"), cchEol); break;
+		case FC_LFMT_MAC:   lstrcpyn(eol, _T("CR"), cchEol); break;
+		case FC_LFMT_MIXED: lstrcpyn(eol, _T("MIXED"), cchEol); break;
+		default:            lstrcpyn(eol, _T("?"), cchEol); break;
+	}
+	eol[cchEol-1] = _T('\0');
+}
+
 void UpdateStatus(BOOL refresh) {
 	/* one static buffer per owner-drawn pane: the draw happens later, so a
 	   single shared buffer would render the last text in every pane */
-	static TCHAR szPaneType[96], szPaneSize[64], szPaneIns[16], szPaneLine[64], szPaneCol[32], szPaneSel[64];
+	static TCHAR szPanePos[160], szPaneInfo[360];
 	static CHARRANGE oldcr = {0}, ecr = {0};
 	static int nPaneSizes[NUMSTATPANES] = {0}, txtScale = 0;
+	static DWORD cachedChars = 0, cachedBytes = 0;
 	static BYTE chkhash[32];
 	int tpsz[NUMSTATPANES] = {0};
-	DWORD i, j, st, bytes, chars;
+	DWORD i, j, st;
 	LONG lLine = -1, lLines, lCol;
 	BOOL full = TRUE, statup = FALSE, oldDirty = bDirtyFile;
 	CHARRANGE cr;
 	LPCTSTR szBuf;
 	HDC dc;
 	SIZE sz;
+	TCHAR szBytes[32], szEnc[32], szEol[8];
 
 	if (!bStarted) return;
 	bDirtyStatus |= refresh;
@@ -423,47 +472,33 @@ void UpdateStatus(BOOL refresh) {
 		if (bDirtyStatus){
 			if (status && bShowStatus){
 				//printf("F");
-				if (!((nFormat >> 30) & 1)) {
-					lstrcpy(szPaneType, _T("  "));
-					if (nFormat >> 31)
-						wsprintf(szPaneType+2, GetString(FC_ENC_CODEPAGE), (WORD)nFormat);
-					else
-						lstrcpy(szPaneType+2, GetString((WORD)nFormat));
-					lstrcat(szPaneType+3, _T(" "));
-					lstrcat(szPaneType+4, GetString((nFormat >> 16) & 0xfff));
-					dc = GetDC(status);
-					SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
-					GetTextExtentPoint(dc, _T("0"), 1, &sz);
-					txtScale = sz.cx;
-					GetTextExtentPoint(dc, szPaneType, lstrlen(szPaneType), &sz);
-					nPaneSizes[SBPANE_TYPE] = sz.cx + txtScale * 2;
-					ReleaseDC(status, dc);
-					SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_TYPE | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneType);
-					nFormat |= (1<<30);
-				}
-				if (!bLoading) {
-					wsprintf(szPaneSize, GetString(IDS_STATFMT_BYTES), FormatNumber(bytes = CalcTextSize(NULL, NULL, 0, nFormat, TRUE, &chars), options.bDigitGrp, 0, 0));
-					nPaneSizes[SBPANE_SIZE] = txtScale * (lstrlen(szPaneSize) - 1);
-					SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_SIZE | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneSize);
-				}
+				if (!bLoading)
+					cachedBytes = CalcTextSize(NULL, NULL, 0, nFormat, TRUE, &cachedChars);
+				else
+					cachedChars = GetTextChars(NULL);
+				dc = GetDC(status);
+				SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+				GetTextExtentPoint(dc, _T("0"), 1, &sz);
+				txtScale = sz.cx;
+				ReleaseDC(status, dc);
 				statup = TRUE;
 			} else
-				chars = GetTextChars(NULL);
+				cachedChars = GetTextChars(NULL);
 
 			if (!bLoading) {
 				bDirtyFile = TRUE;
-				if (chars == savedChars && (!chars || savedFormat == (nFormat & 0x8fffffff))) {
-					if (!chars) bDirtyFile = FALSE;
+				if (cachedChars == savedChars && (!cachedChars || savedFormat == (nFormat & 0x8fffffff))) {
+					if (!cachedChars) bDirtyFile = FALSE;
 					else {
 						j = 32 / sizeof(TCHAR);
 						szBuf = GetShadowRange(0, j, -1, &i, NULL);
 						if (!memcmp(szBuf, savedHead, i * sizeof(TCHAR))) {
-							szBuf = GetShadowRange(chars < j ? 0 : chars-j, chars, -1, &i, NULL);
+							szBuf = GetShadowRange(cachedChars < j ? 0 : cachedChars-j, cachedChars, -1, &i, NULL);
 							if (!memcmp(szBuf, savedFoot, i * sizeof(TCHAR))) {
-								if ((chars *= sizeof(TCHAR)) <= 64) bDirtyFile = FALSE;
+								if ((i = cachedChars * sizeof(TCHAR)) <= 64) bDirtyFile = FALSE;
 								else {
-									szBuf = GetShadowBuffer(&i);
-									EvaHash(((LPBYTE)szBuf)+32, chars-64, chkhash);
+									szBuf = GetShadowBuffer(&j);
+									EvaHash(((LPBYTE)szBuf)+32, i-64, chkhash);
 									if (!memcmp(savedHash, chkhash, 32))
 										bDirtyFile = FALSE;
 								}
@@ -490,14 +525,6 @@ void UpdateStatus(BOOL refresh) {
 	}
 	if (bDirtyStatus) {
 		//printf("D");
-#ifdef USE_RICH_EDIT
-		if (bInsertMode) 	lstrcpy(szPaneIns, GetString(IDS_STATFMT_INS));
-		else 				lstrcpy(szPaneIns, GetString(IDS_STATFMT_OVR));
-		nPaneSizes[SBPANE_INS] = 4 * txtScale + 7;
-		SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_INS | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneIns);
-#else
-		nPaneSizes[SBPANE_INS] = 0;
-#endif
 		statup = TRUE;
 	}
 
@@ -509,37 +536,45 @@ void UpdateStatus(BOOL refresh) {
 			SendMessage(toolbar, TB_ENABLEBUTTON, (WPARAM)ID_MYEDIT_PASTE, MAKELONG(IsClipboardFormatAvailable(_CF_TEXT), 0));
 		}
 	}
-	if (status && bShowStatus && (bDirtyStatus || cr.cpMin != oldcr.cpMin || cr.cpMax != oldcr.cpMax)) {
-		if (!bLoading) {
-			//printf("s");
-			oldcr = full ? cr : ecr;
-			lLines = SendMessage(client, EM_GETLINECOUNT, 0, 0);
-			wsprintf(szPaneLine, GetString(IDS_STATFMT_LINE), FormatNumber(lLine+1, options.bDigitGrp, 0, 0), FormatNumber(lLines, options.bDigitGrp, 0, 1));
-			SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_LINE | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneLine);
-			nPaneSizes[SBPANE_LINE] = txtScale * lstrlen(szPaneLine);
-			wsprintf(szPaneCol, GetString(IDS_STATFMT_COL), lCol);
-			SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_COL | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneCol);
-			nPaneSizes[SBPANE_COL] = txtScale * lstrlen(szPaneCol) + 2;
+	if (status && bShowStatus && !bLoading && (bDirtyStatus || cr.cpMin != oldcr.cpMin || cr.cpMax != oldcr.cpMax)) {
+		//printf("s");
+		oldcr = full ? cr : ecr;
+		lLines = SendMessage(client, EM_GETLINECOUNT, 0, 0);
+		_sntprintf(szPanePos, sizeof(szPanePos)/sizeof(szPanePos[0]), _T("Ln: %d    Col: %d    Pos: %d"), (int)(lLine+1), (int)lCol, (int)cr.cpMin);
+		szPanePos[sizeof(szPanePos)/sizeof(szPanePos[0])-1] = _T('\0');
+		FormatByteCount(cachedBytes, szBytes, sizeof(szBytes)/sizeof(szBytes[0]));
+		GetFormatLabels(nFormat, szEnc, sizeof(szEnc)/sizeof(szEnc[0]), szEol, sizeof(szEol)/sizeof(szEol[0]));
+		_sntprintf(szPaneInfo, sizeof(szPaneInfo)/sizeof(szPaneInfo[0]),
+			_T("length: %s    lines: %s    %s    %s    %s"),
+			FormatNumber(cachedChars, options.bDigitGrp, 0, 0),
+			FormatNumber(lLines, options.bDigitGrp, 0, 1),
+			szBytes, szEnc, szEol);
+		szPaneInfo[sizeof(szPaneInfo)/sizeof(szPaneInfo[0])-1] = _T('\0');
 
-			if (cr.cpMax > cr.cpMin) {
-				*szPaneSel = 0;
-				if (full)
-					wsprintf(szPaneSel, GetString(IDS_STATFMT_BYTES), FormatNumber(CalcTextSize(NULL, &cr, 0, nFormat, FALSE, NULL), options.bDigitGrp, 0, 0));
-				i = GetColNum(cr.cpMin, -1, NULL, &lLine, NULL);
-				j = GetColNum(cr.cpMax, -1, NULL, &lLines, NULL);
-				wsprintf(szPaneSel+24, GetString(IDS_STATFMT_LINES), FormatNumber(lLines-lLine+1, options.bDigitGrp, 0, 0));
-				wsprintf(szStatusMessage, GetString(IDS_STATFMT_SEL), FormatNumber(lLine+1, options.bDigitGrp, 0, 0), i, FormatNumber(lLines+1, options.bDigitGrp, 0, 1), j, szPaneSel+24, szPaneSel);
-			} else
-				*szStatusMessage = 0;
-		}
-		nPaneSizes[SBPANE_MESSAGE] = txtScale * (lstrlen(szStatusMessage) + 5);
-		SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_MESSAGE | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)szStatusMessage);
+		dc = GetDC(status);
+		SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+		GetTextExtentPoint(dc, szPanePos, lstrlen(szPanePos), &sz);
+		nPaneSizes[SBPANE_POS] = sz.cx + 2*MulDiv(14, GetDeviceCaps(dc, LOGPIXELSX), 96);
+		ReleaseDC(status, dc);
+		SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_POS | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)szPanePos);
+		SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_INFO | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)szPaneInfo);
+		statup = TRUE;
+	} else if (status && bShowStatus && bLoading && szStatusMessage[0]) {
+		lstrcpyn(szPanePos, szStatusMessage, sizeof(szPanePos)/sizeof(szPanePos[0]));
+		*szPaneInfo = _T('\0');
+		dc = GetDC(status);
+		SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+		GetTextExtentPoint(dc, szPanePos, lstrlen(szPanePos), &sz);
+		nPaneSizes[SBPANE_POS] = sz.cx + 2*MulDiv(14, GetDeviceCaps(dc, LOGPIXELSX), 96);
+		ReleaseDC(status, dc);
+		SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_POS | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)szPanePos);
+		SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_INFO | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)szPaneInfo);
 		statup = TRUE;
 	}
 	if (statup) {
 		//printf("u");
-		for (i = 0; i < NUMSTATPANES; i++)
-			tpsz[i] = (i ? tpsz[i-1] : 0) + nPaneSizes[i];
+		tpsz[SBPANE_POS] = nPaneSizes[SBPANE_POS];
+		tpsz[SBPANE_INFO] = -1;
 		SendMessage(status, SB_SETPARTS, NUMSTATPANES, (DWORD_PTR)(LPINT)tpsz);
 	}
 
@@ -870,6 +905,60 @@ LRESULT APIENTRY FindProc(HWND hwndFind, UINT uMsg, WPARAM wParam, LPARAM lParam
 	return FALSE;
 }
 
+/* display-only whitespace overlay: dim middots for spaces, arrows for tabs */
+static void DrawWhitespaceMarks(HWND hwndEdit, HDC hdcPaint)
+{
+#ifdef UNICODE
+	static const TCHAR szSpaceMark[] = _T("\u00b7");
+	static const TCHAR szTabMark[] = _T("\u2192");
+#else
+	static const TCHAR szSpaceMark[] = _T(".");
+	static const TCHAR szTabMark[] = _T("->");
+#endif
+	HDC dc = hdcPaint;
+	BOOL bRelease = FALSE;
+	RECT rc;
+	DWORD len = 0, i;
+	LONG start, first;
+	LPCTSTR text;
+	HFONT hfont = NULL, oldFont = NULL;
+	INT oldBkMode;
+	COLORREF oldColour;
+	POINT pt;
+
+	if (!options.bShowWhitespace || bLoading) return;
+	text = GetShadowBuffer(&len);
+	if (!text || !len) return;
+	if (!dc) {
+		dc = GetDC(hwndEdit);
+		bRelease = TRUE;
+	}
+	GetClientRect(hwndEdit, &rc);
+	IntersectClipRect(dc, rc.left, rc.top, rc.right, rc.bottom);
+	hfont = (HFONT)SendMessage(hwndEdit, WM_GETFONT, 0, 0);
+	if (hfont) oldFont = (HFONT)SelectObject(dc, hfont);
+	oldBkMode = SetBkMode(dc, TRANSPARENT);
+	oldColour = SetTextColor(dc, RGB(136, 136, 136));
+
+	first = (LONG)SendMessage(hwndEdit, EM_GETFIRSTVISIBLELINE, 0, 0);
+	start = (LONG)SendMessage(hwndEdit, EM_LINEINDEX, (WPARAM)first, 0);
+	if (start < 0) start = 0;
+	for (i = (DWORD)start; i < len; i++) {
+		LPCTSTR mark;
+		if (text[i] != _T(' ') && text[i] != _T('\t')) continue;
+		SendMessage(hwndEdit, EM_POSFROMCHAR, (WPARAM)&pt, (LPARAM)i);
+		if (pt.y >= rc.bottom) break;
+		if (pt.y < rc.top - 2 || pt.x < rc.left - 2 || pt.x >= rc.right) continue;
+		mark = (text[i] == _T('\t')) ? szTabMark : szSpaceMark;
+		TextOut(dc, pt.x, pt.y, mark, 1);
+	}
+
+	SetTextColor(dc, oldColour);
+	SetBkMode(dc, oldBkMode);
+	if (hfont) SelectObject(dc, oldFont);
+	if (bRelease) ReleaseDC(hwndEdit, dc);
+}
+
 LRESULT APIENTRY EditProc(HWND hwndEdit, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	CHARRANGE cr, cr2;
 	LRESULT lRes;
@@ -929,6 +1018,11 @@ LRESULT APIENTRY EditProc(HWND hwndEdit, UINT uMsg, WPARAM wParam, LPARAM lParam
 		return 0;
 #endif
 
+	case WM_PAINT: {
+		LRESULT lRes = CallWindowProc(wpOrigEditProc, hwndEdit, uMsg, wParam, lParam);
+		DrawWhitespaceMarks(hwndEdit, (HDC)wParam);
+		return lRes;
+	}
 #ifdef USE_BOOKMARKS
 	case WM_PAINT:
 		{
@@ -999,6 +1093,7 @@ LRESULT APIENTRY EditProc(HWND hwndEdit, UINT uMsg, WPARAM wParam, LPARAM lParam
 			HMENU hmenu = LocalizeMenu(IDR_POPUP);
 			HMENU hsub = GetSubMenu(hmenu, 0);
 			POINT pt;
+			UpdateShortcutMenuText(hmenu);
 			UINT id;
 
 /** dropped feature */
@@ -1930,6 +2025,38 @@ void FixMRUMenus(void)
 	DrawMenuBar(hwnd);
 }
 
+/* keep the visible accelerators in sync with the optional Ctrl+R/Ctrl+H swap */
+static void UpdateShortcutMenuText(HMENU hmenu)
+{
+	TCHAR sz[160], szAccel[32];
+	if (!hmenu) return;
+
+	if (options.bSwapFindFontKeys) {
+		lstrcpy(szAccel, _T("\tCtrl+R"));
+		if (GetMenuString(hmenu, ID_REPLACE, sz, sizeof(sz)/sizeof(sz[0]), MF_BYCOMMAND)) {
+			AlterMenuAccelText(sz, szAccel, sz);
+			ModifyMenu(hmenu, ID_REPLACE, MF_BYCOMMAND | MF_STRING, ID_REPLACE, sz);
+		}
+		lstrcpy(szAccel, _T("\tCtrl+H"));
+		if (GetMenuString(hmenu, ID_FONT_PRIMARY, sz, sizeof(sz)/sizeof(sz[0]), MF_BYCOMMAND)) {
+			AlterMenuAccelText(sz, szAccel, sz);
+			ModifyMenu(hmenu, ID_FONT_PRIMARY, MF_BYCOMMAND | MF_STRING, ID_FONT_PRIMARY, sz);
+		}
+	} else {
+		lstrcpy(szAccel, _T("\tCtrl+H"));
+		if (GetMenuString(hmenu, ID_REPLACE, sz, sizeof(sz)/sizeof(sz[0]), MF_BYCOMMAND)) {
+			AlterMenuAccelText(sz, szAccel, sz);
+			ModifyMenu(hmenu, ID_REPLACE, MF_BYCOMMAND | MF_STRING, ID_REPLACE, sz);
+		}
+		lstrcpy(szAccel, _T("\tCtrl+R"));
+		if (GetMenuString(hmenu, ID_FONT_PRIMARY, sz, sizeof(sz)/sizeof(sz[0]), MF_BYCOMMAND)) {
+			AlterMenuAccelText(sz, szAccel, sz);
+			ModifyMenu(hmenu, ID_FONT_PRIMARY, MF_BYCOMMAND | MF_STRING, ID_FONT_PRIMARY, sz);
+		}
+	}
+	CheckMenuItem(hmenu, ID_FONT_PRIMARY, MF_BYCOMMAND | (bPrimaryFont ? MF_CHECKED : MF_UNCHECKED));
+}
+
 BOOL CreateMainMenu(HWND hwnd) {
 	MENUITEMINFO mio;
 	HMENU hmenu, hsub, hmold = GetMenu(hwnd);
@@ -1940,6 +2067,7 @@ BOOL CreateMainMenu(HWND hwnd) {
 	}
 	hmainmenu = hmenu;
 	SetMenu(hwnd, hmenu);
+	UpdateShortcutMenuText(hmenu);
 	mio.cbSize = sizeof(MENUITEMINFO);
 	if (HaveLanguagePlugin()) {
 		hsub = GetSubMenu(hmenu, 4);
@@ -2819,6 +2947,8 @@ BOOL CALLBACK GeneralPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lPa
 		SendDlgItemMessage(hwndDlg, IDC_AUTO_INDENT, BM_SETCHECK, (WPARAM)options.bAutoIndent, 0);
 		SendDlgItemMessage(hwndDlg, IDC_INSERT_SPACES, BM_SETCHECK, (WPARAM)options.bInsertSpaces, 0);
 		SendDlgItemMessage(hwndDlg, IDC_NO_CAPTION_DIR, BM_SETCHECK, (WPARAM)options.bNoCaptionDir, 0);
+		SendDlgItemMessage(hwndDlg, IDC_SWAP_FIND_FONT_KEYS, BM_SETCHECK, (WPARAM)options.bSwapFindFontKeys, 0);
+		SendDlgItemMessage(hwndDlg, IDC_SHOW_WHITESPACE, BM_SETCHECK, (WPARAM)options.bShowWhitespace, 0);
 
 		wsprintf(szInt, _T("%d"), options.nTabStops);
 		SetDlgItemText(hwndDlg, IDC_TAB_STOP, szInt);
@@ -2869,6 +2999,8 @@ BOOL CALLBACK GeneralPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lPa
 			options.bSaveWindowPlacement = (BST_CHECKED == SendDlgItemMessage(hwndDlg, IDC_CHECK_SAVEWINDOWPLACEMENT, BM_GETCHECK, 0, 0));
 			options.bSaveMenuSettings = (BST_CHECKED == SendDlgItemMessage(hwndDlg, IDC_CHECK_SAVEMENUSETTINGS, BM_GETCHECK, 0, 0));
 			options.bSaveDirectory = (BST_CHECKED == SendDlgItemMessage(hwndDlg, IDC_CHECK_SAVEDIRECTORY, BM_GETCHECK, 0, 0));
+			options.bSwapFindFontKeys = (BST_CHECKED == SendDlgItemMessage(hwndDlg, IDC_SWAP_FIND_FONT_KEYS, BM_GETCHECK, 0, 0));
+			options.bShowWhitespace = (BST_CHECKED == SendDlgItemMessage(hwndDlg, IDC_SHOW_WHITESPACE, BM_GETCHECK, 0, 0));
 			break;
 		}
 		break;
@@ -2965,8 +3097,14 @@ LRESULT WINAPI MainWndProc(HWND hwndMain, UINT Msg, WPARAM wParam, LPARAM lParam
 		if (dis->CtlID == ID_STATUSBAR) {
 			/* with SBT_OWNERDRAW the text pointer travels in itemData, not in SB_GETTEXT */
 			LPCTSTR szText = (LPCTSTR)dis->itemData;
+			RECT rc = dis->rcItem;
 			HFONT hfont, oldFont;
 			HBRUSH bg;
+			int margin = MulDiv(14, GetDeviceCaps(dis->hDC, LOGPIXELSX), 96);
+
+			if (!szText) szText = _T("");
+			if ((int)dis->itemID == SBPANE_POS) rc.left += margin;
+			else rc.right -= margin;
 
 			hfont = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
 			oldFont = (HFONT)SelectObject(dis->hDC, hfont);
@@ -2975,7 +3113,8 @@ LRESULT WINAPI MainWndProc(HWND hwndMain, UINT Msg, WPARAM wParam, LPARAM lParam
 			DeleteObject(bg);
 			SetBkMode(dis->hDC, TRANSPARENT);
 			SetTextColor(dis->hDC, RGB(136, 136, 136));
-			DrawText(dis->hDC, szText, -1, &dis->rcItem, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+			DrawText(dis->hDC, szText, -1, &rc,
+				((int)dis->itemID == SBPANE_POS ? DT_LEFT : DT_RIGHT) | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 			SelectObject(dis->hDC, oldFont);
 			return TRUE;
 		}
@@ -3723,6 +3862,12 @@ LRESULT WINAPI MainWndProc(HWND hwndMain, UINT Msg, WPARAM wParam, LPARAM lParam
 #endif
 				if (i > 0) {
 					SaveOptions();
+					if (tmpOptions.bSwapFindFontKeys != options.bSwapFindFontKeys) {
+						UpdateShortcutMenuText(hmainmenu);
+						DrawMenuBar(hwnd);
+					}
+					if (tmpOptions.bShowWhitespace != options.bShowWhitespace)
+						InvalidateRect(client, NULL, TRUE);
 					if (options.bLaunchClose && options.nLaunchSave == 2)
 						MessageBox(hwndMain, GetString(IDS_LAUNCH_WARNING), GetString(STR_METAPAD), MB_ICONEXCLAMATION);
 					if (options.bReadOnlyMenu != tmpOptions.bReadOnlyMenu)
@@ -4844,6 +4989,19 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR szCmdL
 				&& (GetKeyState(VK_CONTROL) & 0x8000) && (GetKeyState(VK_SHIFT) & 0x8000)) {
 			SendMessage(hwnd, WM_COMMAND, ID_HIDEMENU, 0);
 			continue;
+		}
+		/* optional metapad-style mapping: Ctrl+R = Replace, Ctrl+H = font */
+		if (options.bSwapFindFontKeys && (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN)
+				&& (GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)
+				&& !(GetKeyState(VK_SHIFT) & 0x8000)
+				&& !(hdlgFind && GetActiveWindow() == hdlgFind)) {
+			WPARAM cmd = 0;
+			if (msg.wParam == _T('R')) cmd = ID_REPLACE;
+			else if (msg.wParam == _T('H')) cmd = ID_FONT_PRIMARY;
+			if (cmd) {
+				SendMessage(hwnd, WM_COMMAND, cmd, 0);
+				continue;
+			}
 		}
 		if (hdlgFind && (msg.message == WM_KEYDOWN || msg.message == WM_SYSCOMMAND) && GetActiveWindow() == hdlgFind && FindProc(hdlgFind, msg.message, msg.wParam, msg.lParam)) continue;
 		if (!(hdlgFind && IsDialogMessage(hdlgFind, &msg)) && !TranslateAccelerator(hwnd, accel, &msg)) {

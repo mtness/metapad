@@ -132,6 +132,8 @@ typedef struct tag_options {
 	BOOL bNoSaveHistory;
 	BOOL bNoFindAutoSelect;
 	BOOL bDigitGrp;
+	BOOL bSwapFindFontKeys;
+	BOOL bShowWhitespace;
 	LPTSTR szLangPlugin;
 	LPTSTR MacroArray[10];
 	LPTSTR szFavDir;

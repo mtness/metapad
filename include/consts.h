@@ -64,19 +64,15 @@
 #else
 #define NUMBUTTONS 25
 #endif
-#define NUMSTATPANES 6
+#define NUMSTATPANES 2
 #define THROTTLEMAX 768
 
 #define CUSTOMBMPBASE 15
 #define NUMFINDS 25
 #define NUMINSERTS 25
 #define EGGNUM 15
-#define SBPANE_TYPE 0
-#define SBPANE_INS 1
-#define SBPANE_SIZE 2
-#define SBPANE_LINE 3
-#define SBPANE_COL 4
-#define SBPANE_MESSAGE 5
+#define SBPANE_POS 0
+#define SBPANE_INFO 1
 #define STATUS_FONT_CONST 1.4
 #define IDT_UPDATE 1
 

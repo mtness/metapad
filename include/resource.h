@@ -374,6 +374,8 @@ ID mapping:
 #define IDC_CLOSE_AFTER_REPLACE			1090
 #define IDC_TEXT_FIND					1091
 #define IDC_TEXT_REPLACE				1092
+#define IDC_SWAP_FIND_FONT_KEYS			1093
+#define IDC_SHOW_WHITESPACE				1094
 
 /* IDC_ unique dialog by-command text (strings for these are assigned to respective IDDC_ ranges, rather than directly to the IDC_ ids, to avoid any conflicts) */
 #define IDC_CHECK_QUICKEXIT				1010	//IDDC_PROPPAGE_GENERAL_BASE
