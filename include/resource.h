@@ -345,7 +345,8 @@ ID mapping:
 #define IDSS_REPLACEARRAY				679
 #define IDSS_INSERTARRAY				680
 #define IDSS_LASTDIRECTORY				681
-#define IDSS_DIGITGRP					682		//3.7
+#define IDSS_DIGITGRP					682
+#define IDSS_SHOWMENU					683		//3.7
 
 /* IDSD_ setting defaults values (3.7+). Localizable. */
 #define IDSD_QUOTE						756
@@ -558,6 +559,7 @@ ID mapping:
 #define ID_MYEDIT_REDO					40054
 #define ID_READONLY						40055
 #define ID_SHOWSTATUS					40057
+#define ID_HIDEMENU						40060
 #define ID_DATE_TIME_LONG				40058
 #define ID_FIND_NEXT_WORD				40059
 #define ID_FIND_PREV_WORD				44060	//3.7: moved from 102. not associated with a string. used by accelerator only

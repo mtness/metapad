@@ -267,6 +267,7 @@ void SaveMenusAndData(void)
 #endif
 		SaveOption(key, GetString(IDSS_SHOWSTATUS), REG_DWORD, (LPBYTE)&bShowStatus, sizeof(BOOL));
 		SaveOption(key, GetString(IDSS_SHOWTOOLBAR), REG_DWORD, (LPBYTE)&bShowToolbar, sizeof(BOOL));
+		SaveOption(key, GetString(IDSS_SHOWMENU), REG_DWORD, (LPBYTE)&bShowMenu, sizeof(BOOL));
 		SaveOption(key, GetString(IDSS_ALWAYSONTOP), REG_DWORD, (LPBYTE)&bAlwaysOnTop, sizeof(BOOL));
 		SaveOption(key, GetString(IDSS_TRANSPARENT), REG_DWORD, (LPBYTE)&bTransparent, sizeof(BOOL));
 		SaveOption(key, GetString(IDSS_CLOSEAFTERFIND), REG_DWORD, (LPBYTE)&bCloseAfterFind, sizeof(BOOL));

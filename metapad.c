@@ -1,4 +1,4 @@
-/****************************************************************************/
+﻿/****************************************************************************/
 /*                                                                          */
 /*   metapad 3.6+                                                           */
 /*                                                                          */
@@ -208,6 +208,9 @@ void CreateToolbar(void)
 		GetWindowRect(toolbar, &rect);
 		nToolbarHeight = rect.bottom - rect.top;
 	}
+
+	if (SetWindowTheme)
+		SetWindowTheme(toolbar, L"DarkMode_Explorer", NULL);
 }
 
 void CreateStatusbar(void)
@@ -216,10 +219,10 @@ void CreateStatusbar(void)
 	int nPaneSizes[NUMSTATPANES] = {0};
 
 	status = CreateWindowEx(
-		WS_EX_DLGMODALFRAME,
+		0,
 		STATUSCLASSNAME,
 		_T(""),
-		WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | SBT_NOBORDERS | SBARS_SIZEGRIP,
+		WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | SBT_NOBORDERS,
 		0, 0, 0, 0,
 		hwnd,
 		(HMENU) ID_STATUSBAR,
@@ -227,9 +230,13 @@ void CreateStatusbar(void)
 		NULL);
 
 	SendMessage(status, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), 0);
+	SendMessage(status, SB_SETBKCOLOR, 0, (LPARAM)RGB(8, 8, 8));
 	GetWindowRect(status, &rect);
 	nStatusHeight = rect.bottom - rect.top - 5;
 	SendMessage(status, SB_SETPARTS, NUMSTATPANES, (DWORD_PTR)(LPINT)nPaneSizes);
+
+	if (SetWindowTheme)
+		SetWindowTheme(status, L"DarkMode_Explorer", NULL);
 }
 
 void CreateClient(HWND hParent, LPCTSTR szText, BOOL bWrap)
@@ -251,7 +258,7 @@ void CreateClient(HWND hParent, LPCTSTR szText, BOOL bWrap)
 	}
 
 	client = CreateWindowEx(
-		WS_EX_CLIENTEDGE,
+		0, /* no WS_EX_CLIENTEDGE: the sunken 3D frame is bright on a dark UI */
 		RICHEDIT_CLASS,
 		szText,
 		dwStyle,
@@ -281,6 +288,9 @@ void CreateClient(HWND hParent, LPCTSTR szText, BOOL bWrap)
 	}
 
 	wpOrigEditProc = (WNDPROC) SetWindowLongPtr(client, GWLP_WNDPROC, (LONG_PTR) EditProc);
+
+	if (SetWindowTheme)
+		SetWindowTheme(client, L"DarkMode_Explorer", NULL);
 #else
 	DWORD dwStyle = ES_NOHIDESEL | WS_VSCROLL | ES_MULTILINE | WS_CHILD;
 
@@ -363,7 +373,9 @@ void QueueUpdateStatus(){
 		updateThrottle += MIN(updateTime/2, 96);
 }
 void UpdateStatus(BOOL refresh) {
-	static TCHAR szPane[48];
+	/* one static buffer per owner-drawn pane: the draw happens later, so a
+	   single shared buffer would render the last text in every pane */
+	static TCHAR szPaneType[96], szPaneSize[64], szPaneIns[16], szPaneLine[64], szPaneCol[32], szPaneSel[64];
 	static CHARRANGE oldcr = {0}, ecr = {0};
 	static int nPaneSizes[NUMSTATPANES] = {0}, txtScale = 0;
 	static BYTE chkhash[32];
@@ -393,27 +405,27 @@ void UpdateStatus(BOOL refresh) {
 			if (status && bShowStatus){
 				//printf("F");
 				if (!((nFormat >> 30) & 1)) {
-					lstrcpy(szPane, _T("  "));
+					lstrcpy(szPaneType, _T("  "));
 					if (nFormat >> 31)
-						wsprintf(szPane+2, GetString(FC_ENC_CODEPAGE), (WORD)nFormat);
+						wsprintf(szPaneType+2, GetString(FC_ENC_CODEPAGE), (WORD)nFormat);
 					else
-						lstrcpy(szPane+2, GetString((WORD)nFormat));
-					lstrcat(szPane+3, _T(" "));
-					lstrcat(szPane+4, GetString((nFormat >> 16) & 0xfff));
+						lstrcpy(szPaneType+2, GetString((WORD)nFormat));
+					lstrcat(szPaneType+3, _T(" "));
+					lstrcat(szPaneType+4, GetString((nFormat >> 16) & 0xfff));
 					dc = GetDC(status);
 					SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
 					GetTextExtentPoint(dc, _T("0"), 1, &sz);
 					txtScale = sz.cx;
-					GetTextExtentPoint(dc, szPane, lstrlen(szPane), &sz);
+					GetTextExtentPoint(dc, szPaneType, lstrlen(szPaneType), &sz);
 					nPaneSizes[SBPANE_TYPE] = sz.cx + txtScale * 2;
 					ReleaseDC(status, dc);
-					SendMessage(status, SB_SETTEXT, (WPARAM) SBPANE_TYPE, (LPARAM)(LPTSTR)szPane);
+					SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_TYPE | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneType);
 					nFormat |= (1<<30);
 				}
 				if (!bLoading) {
-					wsprintf(szPane, GetString(IDS_STATFMT_BYTES), FormatNumber(bytes = CalcTextSize(NULL, NULL, 0, nFormat, TRUE, &chars), options.bDigitGrp, 0, 0));
-					nPaneSizes[SBPANE_SIZE] = txtScale * (lstrlen(szPane) - 1);
-					SendMessage(status, SB_SETTEXT, (WPARAM) SBPANE_SIZE, (LPARAM)(LPTSTR)szPane);
+					wsprintf(szPaneSize, GetString(IDS_STATFMT_BYTES), FormatNumber(bytes = CalcTextSize(NULL, NULL, 0, nFormat, TRUE, &chars), options.bDigitGrp, 0, 0));
+					nPaneSizes[SBPANE_SIZE] = txtScale * (lstrlen(szPaneSize) - 1);
+					SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_SIZE | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneSize);
 				}
 				statup = TRUE;
 			} else
@@ -460,10 +472,10 @@ void UpdateStatus(BOOL refresh) {
 	if (bDirtyStatus) {
 		//printf("D");
 #ifdef USE_RICH_EDIT
-		if (bInsertMode) 	lstrcpy(szPane, GetString(IDS_STATFMT_INS));
-		else 				lstrcpy(szPane, GetString(IDS_STATFMT_OVR));
+		if (bInsertMode) 	lstrcpy(szPaneIns, GetString(IDS_STATFMT_INS));
+		else 				lstrcpy(szPaneIns, GetString(IDS_STATFMT_OVR));
 		nPaneSizes[SBPANE_INS] = 4 * txtScale + 7;
-		SendMessage(status, SB_SETTEXT, (WPARAM) SBPANE_INS, (LPARAM)(LPTSTR)szPane);
+		SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_INS | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneIns);
 #else
 		nPaneSizes[SBPANE_INS] = 0;
 #endif
@@ -483,26 +495,26 @@ void UpdateStatus(BOOL refresh) {
 			//printf("s");
 			oldcr = full ? cr : ecr;
 			lLines = SendMessage(client, EM_GETLINECOUNT, 0, 0);
-			wsprintf(szPane, GetString(IDS_STATFMT_LINE), FormatNumber(lLine+1, options.bDigitGrp, 0, 0), FormatNumber(lLines, options.bDigitGrp, 0, 1));
-			SendMessage(status, SB_SETTEXT, (WPARAM) SBPANE_LINE, (LPARAM)(LPTSTR)szPane);
-			nPaneSizes[SBPANE_LINE] = txtScale * lstrlen(szPane);
-			wsprintf(szPane, GetString(IDS_STATFMT_COL), lCol);
-			SendMessage(status, SB_SETTEXT, (WPARAM) SBPANE_COL, (LPARAM)(LPTSTR)szPane);
-			nPaneSizes[SBPANE_COL] = txtScale * lstrlen(szPane) + 2;
+			wsprintf(szPaneLine, GetString(IDS_STATFMT_LINE), FormatNumber(lLine+1, options.bDigitGrp, 0, 0), FormatNumber(lLines, options.bDigitGrp, 0, 1));
+			SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_LINE | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneLine);
+			nPaneSizes[SBPANE_LINE] = txtScale * lstrlen(szPaneLine);
+			wsprintf(szPaneCol, GetString(IDS_STATFMT_COL), lCol);
+			SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_COL | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)(LPTSTR)szPaneCol);
+			nPaneSizes[SBPANE_COL] = txtScale * lstrlen(szPaneCol) + 2;
 
 			if (cr.cpMax > cr.cpMin) {
-				*szPane = 0;
+				*szPaneSel = 0;
 				if (full)
-					wsprintf(szPane, GetString(IDS_STATFMT_BYTES), FormatNumber(CalcTextSize(NULL, &cr, 0, nFormat, FALSE, NULL), options.bDigitGrp, 0, 0));
+					wsprintf(szPaneSel, GetString(IDS_STATFMT_BYTES), FormatNumber(CalcTextSize(NULL, &cr, 0, nFormat, FALSE, NULL), options.bDigitGrp, 0, 0));
 				i = GetColNum(cr.cpMin, -1, NULL, &lLine, NULL);
 				j = GetColNum(cr.cpMax, -1, NULL, &lLines, NULL);
-				wsprintf(szPane+24, GetString(IDS_STATFMT_LINES), FormatNumber(lLines-lLine+1, options.bDigitGrp, 0, 0));
-				wsprintf(szStatusMessage, GetString(IDS_STATFMT_SEL), FormatNumber(lLine+1, options.bDigitGrp, 0, 0), i, FormatNumber(lLines+1, options.bDigitGrp, 0, 1), j, szPane+24, szPane);
+				wsprintf(szPaneSel+24, GetString(IDS_STATFMT_LINES), FormatNumber(lLines-lLine+1, options.bDigitGrp, 0, 0));
+				wsprintf(szStatusMessage, GetString(IDS_STATFMT_SEL), FormatNumber(lLine+1, options.bDigitGrp, 0, 0), i, FormatNumber(lLines+1, options.bDigitGrp, 0, 1), j, szPaneSel+24, szPaneSel);
 			} else
 				*szStatusMessage = 0;
 		}
 		nPaneSizes[SBPANE_MESSAGE] = txtScale * (lstrlen(szStatusMessage) + 5);
-		SendMessage(status, SB_SETTEXT, (WPARAM) SBPANE_MESSAGE | SBT_NOBORDERS, (LPARAM)szStatusMessage);
+		SendMessage(status, SB_SETTEXT, (WPARAM)(SBPANE_MESSAGE | SBT_OWNERDRAW | SBT_NOBORDERS), (LPARAM)szStatusMessage);
 		statup = TRUE;
 	}
 	if (statup) {
@@ -1907,6 +1919,7 @@ BOOL CreateMainMenu(HWND hwnd) {
 		ReportLastError();
 		return FALSE;
 	}
+	hmainmenu = hmenu;
 	SetMenu(hwnd, hmenu);
 	mio.cbSize = sizeof(MENUITEMINFO);
 	if (HaveLanguagePlugin()) {
@@ -1936,6 +1949,8 @@ BOOL CreateMainMenu(HWND hwnd) {
 	SetMenuItemInfo(hmenu, ID_SHOWSTATUS, 0, &mio);
 	mio.fState = bShowToolbar ? MFS_CHECKED : MFS_UNCHECKED;
 	SetMenuItemInfo(hmenu, ID_SHOWTOOLBAR, 0, &mio);
+	mio.fState = bShowMenu ? MFS_CHECKED : MFS_UNCHECKED;
+	SetMenuItemInfo(hmenu, ID_HIDEMENU, 0, &mio);
 	mio.fState = bPrimaryFont ? MFS_CHECKED : MFS_UNCHECKED;
 	SetMenuItemInfo(hmenu, ID_FONT_PRIMARY, 0, &mio);
 	if (bAlwaysOnTop) SendMessage(hwnd, WM_COMMAND, (WPARAM)ID_ALWAYSONTOP, 0);
@@ -2597,10 +2612,10 @@ BOOL CALLBACK ViewPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
 		}
 		break;
 	case WM_CTLCOLORBTN:
-		if (GetDlgItem(hwndDlg, IDC_COLOUR_BACK) == (HWND)lParam) return (BOOL)hbackbrush;
-		if (GetDlgItem(hwndDlg, IDC_COLOUR_FONT) == (HWND)lParam) return (BOOL)hfontbrush;
-		if (GetDlgItem(hwndDlg, IDC_COLOUR_BACK2) == (HWND)lParam) return (BOOL)hbackbrush2;
-		if (GetDlgItem(hwndDlg, IDC_COLOUR_FONT2) == (HWND)lParam) return (BOOL)hfontbrush2;
+		if (GetDlgItem(hwndDlg, IDC_COLOUR_BACK) == (HWND)lParam) return (INT_PTR)hbackbrush;
+		if (GetDlgItem(hwndDlg, IDC_COLOUR_FONT) == (HWND)lParam) return (INT_PTR)hfontbrush;
+		if (GetDlgItem(hwndDlg, IDC_COLOUR_BACK2) == (HWND)lParam) return (INT_PTR)hbackbrush2;
+		if (GetDlgItem(hwndDlg, IDC_COLOUR_FONT2) == (HWND)lParam) return (INT_PTR)hfontbrush2;
 		return FALSE;
 	case WM_COMMAND:
 		switch (LOWORD(wParam)) {
@@ -2925,6 +2940,28 @@ LRESULT WINAPI MainWndProc(HWND hwndMain, UINT Msg, WPARAM wParam, LPARAM lParam
 	case WM_SIZING:
 		InvalidateRect(client, NULL, FALSE); // ML: for decreasing window size, update scroll bar
 		break;
+	case WM_DRAWITEM: {
+		/* owner-drawn status bar: dark background, muted grey text (#888) */
+		LPDRAWITEMSTRUCT dis = (LPDRAWITEMSTRUCT)lParam;
+		if (dis->CtlID == ID_STATUSBAR) {
+			/* with SBT_OWNERDRAW the text pointer travels in itemData, not in SB_GETTEXT */
+			LPCTSTR szText = (LPCTSTR)dis->itemData;
+			HFONT hfont, oldFont;
+			HBRUSH bg;
+
+			hfont = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+			oldFont = (HFONT)SelectObject(dis->hDC, hfont);
+			bg = CreateSolidBrush(RGB(8, 8, 8));
+			FillRect(dis->hDC, &dis->rcItem, bg);
+			DeleteObject(bg);
+			SetBkMode(dis->hDC, TRANSPARENT);
+			SetTextColor(dis->hDC, RGB(136, 136, 136));
+			DrawText(dis->hDC, szText, -1, &dis->rcItem, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+			SelectObject(dis->hDC, oldFont);
+			return TRUE;
+		}
+		break;
+	}
 	case WM_SIZE:
 		if (client == NULL) break;
 		SetWindowPos(client, 0, 0, GetToolbarHeight(), LOWORD(lParam), HIWORD(lParam) - GetStatusHeight() - GetToolbarHeight(), SWP_SHOWWINDOW);
@@ -3577,6 +3614,18 @@ LRESULT WINAPI MainWndProc(HWND hwndMain, UINT Msg, WPARAM wParam, LPARAM lParam
 				SetWindowPos(client, 0, 0, GetToolbarHeight(), rect.right - rect.left, rect.bottom - rect.top - GetStatusHeight() - GetToolbarHeight(), SWP_NOMOVE | SWP_NOZORDER | SWP_SHOWWINDOW);
 				SendMessage(status, WM_SIZE, 0, 0);
 				break;
+			case ID_HIDEMENU: {
+				MENUITEMINFO mioMenu;
+				bShowMenu = !bShowMenu;
+				SetMenu(hwndMain, bShowMenu ? hmainmenu : NULL);
+				mioMenu.cbSize = sizeof(MENUITEMINFO);
+				mioMenu.fMask = MIIM_STATE;
+				mioMenu.fState = bShowMenu ? MFS_CHECKED : MFS_UNCHECKED;
+				SetMenuItemInfo(hmainmenu, ID_HIDEMENU, 0, &mioMenu);
+				/* frame recalc grows/shrinks the client area; WM_SIZE re-lays it out */
+				SetWindowPos(hwndMain, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+				break;
+			}
 			case ID_READONLY:
 				if (!options.bReadOnlyMenu || !SCNUL(szFile)[0]) break;
 				bReadOnly = !GetCheckedState(GetMenu(hwndMain), ID_READONLY, FALSE);
@@ -4447,6 +4496,17 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR szCmdL
 	__stktop = (size_t)&_x;
 #endif
 
+	/* dark mode opt-in, as early as possible: undocumented but stable uxtheme
+	   ordinal 135 (SetPreferredAppMode, AllowDark = 1; ForceDark renders
+	   dropdown menus unreadably dark-on-dark, so it is not used) */
+	{
+		HMODULE hUx = LoadLibraryA("uxtheme.dll");
+		typedef int (WINAPI *SPAM)(int);
+		SPAM pfnSetPreferredAppMode = hUx ? (SPAM)GetProcAddress(hUx, MAKEINTRESOURCEA(135)) : NULL;
+		if (pfnSetPreferredAppMode)
+			pfnSetPreferredAppMode(1);
+	}
+
 	globalHeap = GetProcessHeap();
 	hinstThis = hInstance;
 	if (!hPrevInstance) {
@@ -4549,17 +4609,23 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR szCmdL
 	}
 	GetCurrentDirectory(MAXFN, bufFn);
 	SSTRCPY(szDir, bufFn);
+
+	/* default before LoadOptions() so a saved "menu hidden" state survives;
+	   the bShow* lines below LoadOptions() are upstream's own quirk.
+	   default is hidden: the classic light menu bar is the one thing the
+	   dark-mode APIs will not theme */
+	bShowMenu = FALSE;
 	LoadOptions();
-	
+
 //	options.nStatusFontWidth = LOWORD(GetDialogBaseUnits());
-	bWordWrap = FALSE;
+	bWordWrap = TRUE; /* wrapped by default: no permanent light h-scrollbar */
 	bPrimaryFont = TRUE;
 	bSmartSelect = TRUE;
 #ifdef USE_RICH_EDIT
 	bHyperlinks = TRUE;
 #endif
 	bShowStatus = TRUE;
-	bShowToolbar = TRUE;
+	bShowToolbar = FALSE;
 	bAlwaysOnTop = FALSE;
 	bCloseAfterFind = bCloseAfterReplace = bCloseAfterInsert = FALSE;
 	bNoFindHidden = TRUE;
@@ -4597,6 +4663,30 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR szCmdL
 		SetLWA(hwnd, 0, 255, LWA_ALPHA);
 	hmod = GetModuleHandleA("uxtheme.dll");
 	SetWindowTheme = (SWT)(GetProcAddress(hmod, "SetWindowTheme"));
+
+	/* dark mode for this window: uxtheme ordinal 133 + a dark title bar via DWM */
+	{
+		typedef BOOL (WINAPI *ADMW)(HWND, BOOL);
+		ADMW pfnAllowDarkModeForWindow = hmod ? (ADMW)GetProcAddress(hmod, MAKEINTRESOURCEA(133)) : NULL;
+		HMODULE hDwm;
+		if (pfnAllowDarkModeForWindow)
+			pfnAllowDarkModeForWindow(hwnd, TRUE);
+
+		hDwm = LoadLibraryA("dwmapi.dll");
+		if (hDwm) {
+			typedef HRESULT (WINAPI *DSWA)(HWND, DWORD, LPCVOID, DWORD);
+			DSWA pfnDwmSetWindowAttribute = (DSWA)GetProcAddress(hDwm, "DwmSetWindowAttribute");
+			if (pfnDwmSetWindowAttribute) {
+				BOOL dark = TRUE;
+				pfnDwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+			}
+		}
+	}
+
+	/* dark menu bar: theme the frame itself (undocumented uxtheme ordinals
+	   do not darken it on their own) */
+	if (SetWindowTheme)
+		SetWindowTheme(hwnd, L"DarkMode_Explorer", NULL);
 	accel = LoadAccelerators(hinstThis, MAKEINTRESOURCE(IDR_ACCELERATOR));
 	if (!accel) {
 		ReportLastError();
@@ -4606,6 +4696,8 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR szCmdL
 		FindAndLoadLanguagePlugin();
 	if (!CreateMainMenu(hwnd))
 		return FALSE;
+	if (!bShowMenu)
+		SetMenu(hwnd, NULL);
 
 #ifdef USE_RICH_EDIT
 	if (LoadLibraryA(STR_RICHDLL) == NULL) {
@@ -4726,6 +4818,14 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR szCmdL
 	SetFocus(client);
 
 	while (GetMessage(&msg, NULL, 0,0)) {
+		/* Ctrl+Shift+M = toggle menu: handled in the loop because the
+		   accelerator entry never delivers on this system (Ctrl+Shift
+		   combos get consumed without producing a WM_COMMAND) */
+		if (msg.message == WM_KEYDOWN && msg.wParam == 0x4D
+				&& (GetKeyState(VK_CONTROL) & 0x8000) && (GetKeyState(VK_SHIFT) & 0x8000)) {
+			SendMessage(hwnd, WM_COMMAND, ID_HIDEMENU, 0);
+			continue;
+		}
 		if (hdlgFind && (msg.message == WM_KEYDOWN || msg.message == WM_SYSCOMMAND) && GetActiveWindow() == hdlgFind && FindProc(hdlgFind, msg.message, msg.wParam, msg.lParam)) continue;
 		if (!(hdlgFind && IsDialogMessage(hdlgFind, &msg)) && !TranslateAccelerator(hwnd, accel, &msg)) {
 			TranslateMessage(&msg);
@@ -4734,3 +4834,8 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR szCmdL
 	}
 	return msg.wParam;
 }
+
+
+
+
+

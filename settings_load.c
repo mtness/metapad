@@ -80,8 +80,9 @@ void LoadOptions(void) {
 	options.bNoCaptionDir = options.bFindAutoWrap = options.bSaveWindowPlacement = options.bLaunchClose = options.bQuickExit = TRUE;
 	options.bAutoIndent = TRUE;
 	options.bInsertSpaces = FALSE;
-	options.bSystemColours = TRUE;
-	options.bSystemColours2 = TRUE;
+	/* dark by default: off-black background, metapad green ink */
+	options.bSystemColours = FALSE;
+	options.bSystemColours2 = FALSE;
 	options.bSaveMenuSettings = TRUE;
 	options.bSaveDirectory = TRUE;
 	options.bNoSmartHome = FALSE;
@@ -118,10 +119,10 @@ void LoadOptions(void) {
 	options.nMaxMRU = 8;
 	options.nFormat = FC_ENC_ANSI | (FC_LFMT_DOS << 16);
 	options.nTransparentPct = 25;
-	options.BackColour = GetSysColor(COLOR_WINDOW);
-	options.FontColour = GetSysColor(COLOR_WINDOWTEXT);
-	options.BackColour2 = GetSysColor(COLOR_WINDOW);
-	options.FontColour2 = GetSysColor(COLOR_WINDOWTEXT);
+	options.BackColour = RGB(8, 8, 8);
+	options.FontColour = RGB(0, 204, 0);
+	options.BackColour2 = RGB(8, 8, 8);
+	options.FontColour2 = RGB(0, 204, 0);
 
 #ifndef USE_RICH_EDIT
 	options.bDefaultPrintFont = FALSE;
@@ -347,6 +348,7 @@ void LoadMenusAndData(void) {
 #endif
 		LoadOptionNumeric(key, GetString(IDSS_SHOWSTATUS), (LPBYTE)&bShowStatus, sizeof(BOOL));
 		LoadOptionNumeric(key, GetString(IDSS_SHOWTOOLBAR), (LPBYTE)&bShowToolbar, sizeof(BOOL));
+		LoadOptionNumeric(key, GetString(IDSS_SHOWMENU), (LPBYTE)&bShowMenu, sizeof(BOOL));
 		LoadOptionNumeric(key, GetString(IDSS_ALWAYSONTOP), (LPBYTE)&bAlwaysOnTop, sizeof(BOOL));
 		LoadOptionNumeric(key, GetString(IDSS_TRANSPARENT), (LPBYTE)&bTransparent, sizeof(BOOL));
 		LoadOptionNumeric(key, GetString(IDSS_CLOSEAFTERFIND), (LPBYTE)&bCloseAfterFind, sizeof(BOOL));
