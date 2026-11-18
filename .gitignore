@@ -5,3 +5,4 @@ metapad.layout
 metapad.dev
 
 build/
+/dist/
