@@ -34,6 +34,8 @@ See [`PERSONAL-NOTE.md`](PERSONAL-NOTE.md) for the reasoning and the trade-offs 
   - default: `Ctrl+R` = switch font, `Ctrl+H` = Replace
   - swapped: `Ctrl+R` = Replace, `Ctrl+H` = switch font
 - 4 px DPI-scaled padding around the Rich Edit text area.
+- `F6` inserts a fixed `Y-m-d H:i` timestamp, independent of user locale.
+- Open and Save As use Explorer-style common dialogs (`OFN_EXPLORER`).
 - High-DPI aware manifest; text and owner-drawn elements stay crisp on Windows 11.
 - x64 build works with portable MinGW-w64; no Visual Studio runtime required.
 
@@ -70,6 +72,7 @@ Settings live in `HKCU\Software\metapad`. If `metapad.ini` exists next to the ex
 | `Ctrl+Shift+M` | Show/hide the menu bar |
 | `Alt+Enter` | Open Options → Settings |
 | `Ctrl+R` / `Ctrl+H` | Font toggle / Replace, or swapped if the option is enabled |
+| `F6` | Insert `Y-m-d H:i` timestamp |
 
 The two new toggles are in **Options → Settings… → General**, bottom row: `Swap Ctrl+R / Ctrl+H` and `Show whitespace marks`.
 

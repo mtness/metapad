@@ -322,6 +322,7 @@ BOOL LoadFileFromMenu(WORD wMenu, BOOL bMRU) {
 BOOL BrowseFile(HWND owner, LPCTSTR defExt, LPCTSTR defDir, LPCTSTR filter, BOOL load, BOOL bMRU, BOOL insert, LPTSTR* fileName){
 	OPENFILENAME ofn;
 	TCHAR fn[MAXFN] = _T("");
+	ZeroMemory(&ofn, sizeof(ofn));
 	ofn.lStructSize = sizeof(OPENFILENAME);
 	ofn.hwndOwner = owner;
 	ofn.lpstrFilter = filter;
@@ -334,7 +335,7 @@ BOOL BrowseFile(HWND owner, LPCTSTR defExt, LPCTSTR defDir, LPCTSTR filter, BOOL
 	ofn.nMaxFileTitle = 0L;
 	ofn.lpstrInitialDir = defDir;
 	ofn.lpstrTitle = (LPTSTR)NULL;
-	ofn.Flags = OFN_HIDEREADONLY | OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
+	ofn.Flags = OFN_EXPLORER | OFN_HIDEREADONLY | OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
 	ofn.nFileOffset = 0;
 	ofn.nFileExtension = 0;
 	ofn.lpstrDefExt = defExt;

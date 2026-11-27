@@ -4216,12 +4216,21 @@ LRESULT WINAPI MainWndProc(HWND hwndMain, UINT Msg, WPARAM wParam, LPARAM lParam
 					GetTimeFormat(LOCALE_USER_DEFAULT, 0, NULL, SCNUL(sz), (bLoading ? szTmp + 2 : szTmp), 100);
 					GetDateFormat(LOCALE_USER_DEFAULT, 0, NULL, szTmp, szTmp, 100);
 				} else {
-					if (!options.bDontInsertTime) {
-						GetTimeFormat(LOCALE_USER_DEFAULT, TIME_NOSECONDS, NULL, NULL, (bLoading ? szTmp + 2 : szTmp), 100);
-						lstrcat(szTmp, _T(" "));
+					if (LOWORD(wParam) == ID_DATE_TIME) {
+						/* F6: fixed ISO-like stamp, independent of user locale. */
+						SYSTEMTIME st;
+						LPTSTR out = (bLoading ? szTmp + 2 : szTmp);
+						GetLocalTime(&st);
+						wsprintf(out, _T("%04d-%02d-%02d %02d:%02d"),
+							st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
+					} else {
+						if (!options.bDontInsertTime) {
+							GetTimeFormat(LOCALE_USER_DEFAULT, TIME_NOSECONDS, NULL, NULL, (bLoading ? szTmp + 2 : szTmp), 100);
+							lstrcat(szTmp, _T(" "));
+						}
+						GetDateFormat(LOCALE_USER_DEFAULT, DATE_LONGDATE, NULL, NULL, szTmp+0x100, 100);
+						lstrcat(szTmp, szTmp+0x100);
 					}
-					GetDateFormat(LOCALE_USER_DEFAULT, (LOWORD(wParam) == ID_DATE_TIME_LONG ? DATE_LONGDATE : 0), NULL, NULL, szTmp+0x100, 100);
-					lstrcat(szTmp, szTmp+0x100);
 				}
 				if (bLoading)
 					lstrcat(szTmp, _T("\r\n"));

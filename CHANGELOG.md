@@ -33,6 +33,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Menu bar is hidden by default because the Win32 menu bar is the one surface the dark-mode APIs do not theme.
 - Restored comctl v6 for dark scrollbars and corners.
 - Embedded version info now identifies this as `3.71-dark.1`.
+- `F6` now inserts a fixed `Y-m-d H:i` timestamp instead of a locale-dependent short date/time.
+- Open and Save As now request Explorer-style common dialogs with `OFN_EXPLORER`.
 
 ### Fixed
 
@@ -42,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `EM_SETRECT` padding is reapplied on every resize, with `EM_SETMARGINS` restored afterwards so the selection margin survives.
 - x64 build issues: typed `ExpandDifMap`, `LONG_PTR` subclass casts, `-fcommon`.
 - Byte-count and status updates for UTF-8 files.
+- `OPENFILENAME` structs are zero-initialised before use, so no reserved fields leak into the common dialogs.
 
 ## [3.71] - 2021-11
 

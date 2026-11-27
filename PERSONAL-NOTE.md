@@ -24,6 +24,7 @@ So the status bar is owner-drawn and subclassed instead of being restyled throug
 - **New toggles default off.** Whitespace marks and the `Ctrl+R`/`Ctrl+H` swap are opt-in. Nobody should get surprising behaviour from an update.
 - **New files are UTF-8/no-BOM with CRLF.** This was the actual reason for the fork. It also exposed a bug: `SetFileFormat()` used to bail out when the menu was hidden, so new files inherited an empty format and saved as Windows-1252 with CR. That is fixed.
 - **4 px text padding.** It is DPI-scaled and reapplied on resize. `EM_SETRECT` clears the selection margin, so `EM_SETMARGINS` is restored immediately after it.
+- **Explorer-style file dialogs, not a COM rewrite.** `OFN_EXPLORER` pins `GetOpenFileName`/`GetSaveFileName` to the shell view instead of the old Win32 dialog. They still use Windows' own theme, though; a true dark file picker would need a separate `IFileDialog` rewrite, which is not worth the complexity for this fork right now.
 - **No Notepad registration inside the exe.** File associations are per-user and should be reversible. The registration lives in a howto with a copy-paste script, outside the binary. See [`docs/notepad-replacement.md`](docs/notepad-replacement.md).
 
 ## What this fork is not

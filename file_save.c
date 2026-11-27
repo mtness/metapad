@@ -146,6 +146,7 @@ BOOL SaveCurrentFileAs(void) {
 	TCHAR fn[MAXFN] = {0};
 	LPTSTR pch, sfn = fn;
 
+	ZeroMemory(&ofn, sizeof(ofn));
 	ofn.lStructSize = sizeof(OPENFILENAME);
 	ofn.hwndOwner = client;
 	if (options.bNoAutoSaveExt) {
@@ -170,7 +171,7 @@ BOOL SaveCurrentFileAs(void) {
 	ofn.nMaxFileTitle = 0L;
 	ofn.lpstrInitialDir = SCNUL(szDir);
 	ofn.lpstrTitle = (LPTSTR)NULL;
-	ofn.Flags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
+	ofn.Flags = OFN_EXPLORER | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
 	ofn.nFileOffset = 0;
 	ofn.nFileExtension = 0;
 	if (!GetSaveFileName(&ofn)) return FALSE;
