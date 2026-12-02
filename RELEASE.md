@@ -4,7 +4,7 @@
 
 - Tag: `v3.71-dark.1`
 - Target: Windows 10/11 x64
-- Asset: `dist/metapad-3.71-dark.1-win64.zip` (174,608 bytes)
+- Asset: `dist/metapad-3.71-dark.1-win64.zip` (174,913 bytes)
 - Source: <https://github.com/mtness/metapad>
 
 ## Highlights
@@ -14,6 +14,7 @@
 - Exact two-pane `mtpad`-style footer.
 - New/untitled files default to UTF-8 without BOM and CRLF.
 - Optional whitespace marks and `Ctrl+R`/`Ctrl+H` swap, both off by default.
+- `Ctrl+Home` / `Ctrl+End` jump to the first/last position in the file.
 - 4 px DPI-scaled editor padding.
 - `F6` inserts a fixed `Y-m-d H:i` timestamp.
 - Open and Save As use Explorer-style common dialogs.
@@ -38,8 +39,8 @@ The Notepad replacement script is **not** compiled into the executable. It is do
 ## SHA-256
 
 ```text
-metapad-3.71-dark.1-win64.zip  6c602915a5e83badb739721c62fd7a6f4bad3a40df7adc31ec44c6b583f2fb2f
-metapad.exe                    0e4c31c0bd1adea0a92f9eaed66a7e541acc88bbc3ae6456d404715292ce4775
+metapad-3.71-dark.1-win64.zip  9484b114f02d88b076ada0ea4929cea664f014aab88af1357edf2ab555c6701e
+metapad.exe                    cf0166b5acbea0fa05a286a160d39065771c79425e78ea6eb1549fb1f5dec5a2
 ```
 
 Verify on Windows:

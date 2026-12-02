@@ -936,6 +936,10 @@ static void DrawWhitespaceMarks(HWND hwndEdit, HDC hdcPaint)
 	GetClientRect(hwndEdit, &rc);
 	IntersectClipRect(dc, rc.left, rc.top, rc.right, rc.bottom);
 	hfont = (HFONT)SendMessage(hwndEdit, WM_GETFONT, 0, 0);
+	/* Rich Edit applies the editor font through EM_SETCHARFORMAT, so
+	   WM_GETFONT answers NULL here.  Fall back to the real editor font
+	   instead of letting GDI draw the marks in the system UI font. */
+	if (!hfont) hfont = hfontmain;
 	if (hfont) oldFont = (HFONT)SelectObject(dc, hfont);
 	oldBkMode = SetBkMode(dc, TRANSPARENT);
 	oldColour = SetTextColor(dc, RGB(136, 136, 136));
@@ -2086,6 +2090,16 @@ static void UpdateShortcutMenuText(HMENU hmenu)
 	CheckMenuItem(hmenu, ID_FONT_PRIMARY, MF_BYCOMMAND | (bPrimaryFont ? MF_CHECKED : MF_UNCHECKED));
 }
 
+/* strip a stale accelerator label from a menu item (the command stays) */
+static void ClearMenuAccelText(HMENU hmenu, UINT id)
+{
+	TCHAR sz[160];
+	if (GetMenuString(hmenu, id, sz, sizeof(sz)/sizeof(sz[0]), MF_BYCOMMAND)) {
+		AlterMenuAccelText(sz, NULL, sz);
+		ModifyMenu(hmenu, id, MF_BYCOMMAND | MF_STRING, id, sz);
+	}
+}
+
 BOOL CreateMainMenu(HWND hwnd) {
 	MENUITEMINFO mio;
 	HMENU hmenu, hsub, hmold = GetMenu(hwnd);
@@ -2097,6 +2111,10 @@ BOOL CreateMainMenu(HWND hwnd) {
 	hmainmenu = hmenu;
 	SetMenu(hwnd, hmenu);
 	UpdateShortcutMenuText(hmenu);
+	/* Ctrl+Home / Ctrl+End now jump to the file start/end, so the two
+	   scroll commands no longer own those keys */
+	ClearMenuAccelText(hmenu, ID_SCROLLTO_SELA);
+	ClearMenuAccelText(hmenu, ID_SCROLLTO_SELE);
 	mio.cbSize = sizeof(MENUITEMINFO);
 	if (HaveLanguagePlugin()) {
 		hsub = GetSubMenu(hmenu, 4);
@@ -3709,6 +3727,18 @@ LRESULT WINAPI MainWndProc(HWND hwndMain, UINT Msg, WPARAM wParam, LPARAM lParam
 				cr2.cpMax = (cr2.cpMin += l);
 				SetSelection(cr2);
 				SendMessage(client, EM_SCROLLCARET, 0, 0);
+				break;
+			case ID_GOFILE_START:
+				cr.cpMin = cr.cpMax = 0;
+				SendMessage(client, EM_EXSETSEL, 0, (LPARAM)&cr);
+				SendMessage(client, EM_SCROLLCARET, 0, 0);
+				UpdateStatus(FALSE);
+				break;
+			case ID_GOFILE_END:
+				cr.cpMin = cr.cpMax = (LONG)SendMessage(client, WM_GETTEXTLENGTH, 0, 0);
+				SendMessage(client, EM_EXSETSEL, 0, (LPARAM)&cr);
+				SendMessage(client, EM_SCROLLCARET, 0, 0);
+				UpdateStatus(FALSE);
 				break;
 			case ID_MYEDIT_SELECTALL:
 				cr.cpMin = 0;

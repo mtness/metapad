@@ -72,6 +72,7 @@ Settings live in `HKCU\Software\metapad`. If `metapad.ini` exists next to the ex
 | `Ctrl+Shift+M` | Show/hide the menu bar |
 | `Alt+Enter` | Open Options → Settings |
 | `Ctrl+R` / `Ctrl+H` | Font toggle / Replace, or swapped if the option is enabled |
+| `Ctrl+Home` / `Ctrl+End` | Jump to the first/last position in the file |
 | `F6` | Insert `Y-m-d H:i` timestamp |
 
 The two new toggles are in **Options → Settings… → General**, bottom row: `Swap Ctrl+R / Ctrl+H` and `Show whitespace marks`.

@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dark title bar and dark scrollbars via `DarkMode_Explorer` and comctl v6.
 - Owner-drawn, subclassed status bar that stays dark even with comctl v6 loaded.
 - `Ctrl+Shift+M` toggles the menu bar; visibility is persisted as `m_ShowMenu`.
+- `Ctrl+Home` / `Ctrl+End` jump to the first/last position in the file. The old *Go To Selection* / *Go To Caret* commands remain in the Edit menu, without keys.
 - Settings checkboxes for `Swap Ctrl+R / Ctrl+H` and `Show whitespace marks`; both default off.
 - Optional whitespace mark overlay in the editor.
 - 4 px DPI-scaled padding around the Rich Edit text area.
@@ -45,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - x64 build issues: typed `ExpandDifMap`, `LONG_PTR` subclass casts, `-fcommon`.
 - Byte-count and status updates for UTF-8 files.
 - `OPENFILENAME` structs are zero-initialised before use, so no reserved fields leak into the common dialogs.
+- Whitespace marks are drawn in the editor font (Rich Edit answers `WM_GETFONT` with `NULL`), so dots and tab arrows no longer use the system font.
 
 ## [3.71] - 2021-11
 
