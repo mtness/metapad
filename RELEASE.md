@@ -1,10 +1,10 @@
-# Release draft: metapad 3.71-dark.1
+# Release draft: metapad 3.8
 
 **Status:** prepared locally. Not pushed, tagged remotely, or published yet.
 
-- Tag: `v3.71-dark.1`
+- Tag: `v3.8`
 - Target: Windows 10/11 x64
-- Asset: `dist/metapad-3.71-dark.1-win64.zip` (174,913 bytes)
+- Asset: `dist/metapad-3.8-win64.zip` (175,376 bytes)
 - Source: <https://github.com/mtness/metapad>
 
 ## Highlights
@@ -39,25 +39,25 @@ The Notepad replacement script is **not** compiled into the executable. It is do
 ## SHA-256
 
 ```text
-metapad-3.71-dark.1-win64.zip  9484b114f02d88b076ada0ea4929cea664f014aab88af1357edf2ab555c6701e
-metapad.exe                    cf0166b5acbea0fa05a286a160d39065771c79425e78ea6eb1549fb1f5dec5a2
+metapad-3.8-win64.zip  c803bf83d894d772b5353a8a17060a881dce30da056eeb02c38b24dbf050643e
+metapad.exe            050b1f09080dac0b90756a28dac01a5515115bd533071e5f0ce7e6f074e0931d
 ```
 
 Verify on Windows:
 
 ```powershell
-Get-FileHash .\metapad-3.71-dark.1-win64.zip -Algorithm SHA256
-certutil -hashfile .\metapad-3.71-dark.1-win64.zip SHA256
+Get-FileHash .\metapad-3.8-win64.zip -Algorithm SHA256
+certutil -hashfile .\metapad-3.8-win64.zip SHA256
 ```
 
 ## Publish checklist
 
 1. `git push fork dark`
-2. `git push fork v3.71-dark.1`
+2. `git push fork v3.8`
 3. In GitHub: **Releases → Draft a new release**.
-4. Select tag `v3.71-dark.1`; title it `metapad 3.71-dark.1`.
-5. Paste the `3.71-dark.1` section of `CHANGELOG.md` as the release body.
-6. Upload `dist/metapad-3.71-dark.1-win64.zip`.
+4. Select tag `v3.8`; title it `metapad 3.8`.
+5. Paste the `3.8` section of `CHANGELOG.md` as the release body.
+6. Upload `dist/metapad-3.8-win64.zip`.
 7. Mark as latest, then publish.
 
 ## Notes

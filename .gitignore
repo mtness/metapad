@@ -6,3 +6,5 @@ metapad.dev
 
 build/
 /dist/
+
+.openidea/

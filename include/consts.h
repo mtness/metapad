@@ -37,9 +37,9 @@
 #endif
 #define VI_NAME		"metapad"
 #define VI_FULLNAME	VI_NAME VI_KIND
-#define VI_VER		"3.71-dark.1" VI_BUILD
+#define VI_VER		"3.8" VI_BUILD
 #define VI_VERSYNC	"3.71"
-#define VI_VERVI	3,7,1,1
+#define VI_VERVI	3,8,0,0
 #define VI_COPY		"\xa9 1999-2011 Alexander Davidson\n\xa9 2013 Mario Rugiero\n\xa9 2021 SoBiT Corp\n\xa9 2026 mtness (personal dark fork)"
 #define VI_BUILDER	"mtness"
 

@@ -2,7 +2,7 @@
 
 Small, portable Win32 text editor. One executable, no installer, no admin rights, no telemetry.
 
-Current release: **3.71-dark.1** (Windows x64, ~281 KiB).
+Current release: **3.8** (Windows x64, ~281 KiB).
 
 This repository lives at [mtness/metapad](https://github.com/mtness/metapad). It is my personal fork of [SoBiT's metapad 3.71](https://github.com/sobitcorp/metapad), itself a continuation of [Alexander Davidson's original metapad](https://github.com/alexd/metapad). Not affiliated with SoBiT Corp or the original authors.
 
@@ -15,6 +15,12 @@ I wanted the tiny, instant-loading Win32 metapad engine, but with a dark Windows
 So the old C code stays. The changes are deliberately narrow: dark-only palette, a hidden-by-default menu, UTF-8/no-BOM + CRLF defaults, and a few keyboard/whitespace options.
 
 See [`PERSONAL-NOTE.md`](PERSONAL-NOTE.md) for the reasoning and the trade-offs I accepted.
+
+## Download
+
+Grab the zip from [GitHub Releases](https://github.com/mtness/metapad/releases) and verify its SHA-256 against [`RELEASE.md`](RELEASE.md).
+
+The exe is portable: unpack, run `metapad.exe`. No installer, no admin rights. The file is not code-signed, so SmartScreen may warn on a downloaded copy until it gains reputation. The build is the same source and the same hash published with the release.
 
 ## What changed here
 
@@ -83,6 +89,13 @@ The Notepad replacement registration is an optional **add-on**, not part of the 
 
 Windows will not let a portable exe truly replace `System32\notepad.exe` without elevation. The add-on covers the supported per-user routes: Open with registration, an `App Paths` entry named `notepad.exe`, and choosing file types in Settings.
 
+## Known limitations
+
+- Dark mode is best-effort Win32 dark mode: the editor, title bar, scrollbars and status bar are dark; the classic menu bar and the Explorer-style Open/Save dialogs still follow Windows' own theme.
+- A true dark file picker would require replacing `GetOpenFileName`/`GetSaveFileName` with the COM `IFileDialog` API. Not worth the complexity for this fork.
+- The exe is not code-signed.
+- This is a personal fork. I keep it small and do not plan to take broad feature requests.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -94,6 +107,11 @@ Windows will not let a portable exe truly replace `System32\notepad.exe` without
 | `RELEASE.md` | Draft notes and checksums for the current release |
 | `docs/notepad-replacement.md` | Optional per-user Notepad replacement add-on |
 | `build/metapad.exe` | Local build output (gitignored) |
+
+## Credits
+
+- Alexander Davidson — original metapad.
+- [SoBiT / sobitcorp](https://github.com/sobitcorp/metapad) — metapad 3.71 base this fork starts from.
 
 ## License
 

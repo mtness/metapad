@@ -6,7 +6,7 @@ Based on [SoBiT metapad v3.71](https://github.com/sobitcorp/metapad/releases/tag
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [3.71-dark.1] - 2026-11-18
+## [3.8] - 2026-12-04
 
 ### Added
 
@@ -33,7 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Saves write UTF-8 without BOM; the byte count excludes any BOM.
 - Menu bar is hidden by default because the Win32 menu bar is the one surface the dark-mode APIs do not theme.
 - Restored comctl v6 for dark scrollbars and corners.
-- Embedded version info now identifies this as `3.71-dark.1`.
+- Embedded version info now identifies this fork as `3.8` (language-plugin sync stays at upstream `3.71`).
 - `F6` now inserts a fixed `Y-m-d H:i` timestamp instead of a locale-dependent short date/time.
 - Open and Save As now request Explorer-style common dialogs with `OFN_EXPLORER`.
 
@@ -52,5 +52,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - SoBiT upstream baseline. See [`README.txt`](README.txt) for the full historical changelog.
 
-[3.71-dark.1]: https://github.com/mtness/metapad/releases/tag/v3.71-dark.1
+[3.8]: https://github.com/mtness/metapad/releases/tag/v3.8
 [3.71]: https://github.com/sobitcorp/metapad/releases/tag/v3.71
