@@ -42,7 +42,7 @@ The exe is portable: unpack, run `metapad.exe`. No installer, no admin rights. T
 - 4 px DPI-scaled padding around the Rich Edit text area.
 - `F6` inserts a fixed `Y-m-d H:i` timestamp, independent of user locale.
 - Open and Save As use Explorer-style common dialogs (`OFN_EXPLORER`).
-- High-DPI aware manifest; text and owner-drawn elements stay crisp on Windows 11.
+- High-DPI aware manifest adapted from [alanbork/metapad_improved](https://github.com/alanbork/metapad_improved); text and owner-drawn elements stay crisp on Windows 11.
 - x64 build works with portable MinGW-w64; no Visual Studio runtime required.
 
 All new options are off by default.
@@ -112,6 +112,7 @@ Windows will not let a portable exe truly replace `System32\notepad.exe` without
 
 - Alexander Davidson — original metapad.
 - [SoBiT / sobitcorp](https://github.com/sobitcorp/metapad) — metapad 3.71 base this fork starts from.
+- [alanbork](https://github.com/alanbork/metapad_improved) — high-DPI manifest and per-monitor awareness adapted into this fork.
 
 ## License
 

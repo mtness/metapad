@@ -18,7 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Settings checkboxes for `Swap Ctrl+R / Ctrl+H` and `Show whitespace marks`; both default off.
 - Optional whitespace mark overlay in the editor.
 - 4 px DPI-scaled padding around the Rich Edit text area.
-- High-DPI aware application manifest.
+- High-DPI aware application manifest (`True/PM`, `PerMonitorV2`), adapted from [alanbork/metapad_improved](https://github.com/alanbork/metapad_improved).
 - Portable MinGW-w64 x64 build recipe in [`README.md`](README.md).
 - Fork documentation: [`README.md`](README.md), this changelog, [`PERSONAL-NOTE.md`](PERSONAL-NOTE.md), [`RELEASE.md`](RELEASE.md).
 - Optional Notepad replacement add-on howto in [`docs/notepad-replacement.md`](docs/notepad-replacement.md). The script is not compiled into the executable.
